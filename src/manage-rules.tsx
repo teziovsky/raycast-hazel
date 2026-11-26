@@ -1,16 +1,23 @@
-import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Toast, open, showToast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { homedir } from "os";
-import { useState } from "react";
+import { homedir } from "node:os";
+import { useRef, useState } from "react";
 import { RefreshAction, RuleActions, StartHazelAction, type HazelOps } from "./components/rule-actions";
-import { describeError } from "./lib/errors";
-import { getHazelApp, getState } from "./lib/hazel";
+import { HazelNotInstalledError, describeError } from "./lib/errors";
+import { AUTOMATION_SETTINGS_URL, getHazelApp, getState } from "./lib/hazel";
 import { folderLabel, normalizePath, tildify } from "./lib/paths";
 
-const AUTOMATION_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
-
 export default function Command() {
-  const { data, error, isLoading, mutate, revalidate } = useCachedPromise(getState);
+  const hasData = useRef(false);
+  const { data, error, isLoading, mutate, revalidate } = useCachedPromise(getState, [], {
+    // Replaces the default toast, which dumps the raw osascript error. Without data the EmptyView explains the failure.
+    onError: async (e) => {
+      if (!hasData.current || e instanceof HazelNotInstalledError) return;
+      const described = describeError(e);
+      await showToast({ style: Toast.Style.Failure, title: described.title, message: described.message });
+    },
+  });
+  hasData.current = data !== undefined;
   const { data: hazelPath } = useCachedPromise(async () => (await getHazelApp())?.path);
   const [filter, setFilter] = useState("all");
   const home = homedir();
@@ -50,7 +57,11 @@ export default function Command() {
           actions={
             <ActionPanel>
               {described.kind === "permission" && (
-                <Action title="Open Automation Settings" icon={Icon.Gear} onAction={() => open(AUTOMATION_SETTINGS)} />
+                <Action
+                  title="Open Automation Settings"
+                  icon={Icon.Gear}
+                  onAction={() => open(AUTOMATION_SETTINGS_URL)}
+                />
               )}
               <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
             </ActionPanel>
@@ -69,7 +80,13 @@ export default function Command() {
       );
     }
     if (visible.length === 0) {
-      return <List.EmptyView icon={Icon.List} title="No Rules" description="This folder has no rules." />;
+      return (
+        <List.EmptyView
+          icon={Icon.List}
+          title="No Rules"
+          description={activeFilter === "all" ? "No folders have rules." : "This folder has no rules."}
+        />
+      );
     }
     return null;
   }

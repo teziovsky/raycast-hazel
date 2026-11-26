@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Clipboard, Icon, Toast, open, showInFinder, showToast, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, Toast, open, showInFinder, showToast } from "@raycast/api";
 import type { MutatePromise } from "@raycast/utils";
 import { HazelNotInstalledError, describeError } from "../lib/errors";
 import { runFolder, setFolderPaused, setRuleEnabled, startHazel, stopHazel } from "../lib/hazel";
@@ -13,7 +13,22 @@ export interface HazelOps {
 }
 
 function optimistic(update: (s: HazelState) => HazelState) {
-  return (data: HazelState | undefined) => (data ? update(data) : (data as unknown as HazelState));
+  return (data: HazelState | undefined) => (data ? update(data) : data);
+}
+
+function showStartHazelFirst(ops: HazelOps, message: string) {
+  return showToast({
+    style: Toast.Style.Failure,
+    title: "Start Hazel first",
+    message,
+    primaryAction: {
+      title: "Start Hazel",
+      onAction: (toast) => {
+        void toast.hide();
+        void startHazelAction(ops);
+      },
+    },
+  });
 }
 
 async function reportFailure(error: unknown, ops: HazelOps, canStart: boolean) {
@@ -21,22 +36,11 @@ async function reportFailure(error: unknown, ops: HazelOps, canStart: boolean) {
     await showToast({ style: Toast.Style.Failure, title: "Hazel isn't installed" });
     return;
   }
-  if (canStart && !ops.state.running) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Start Hazel first",
-      message: "Hazel is stopped and can't apply changes.",
-      primaryAction: {
-        title: "Start Hazel",
-        onAction: (toast) => {
-          void toast.hide();
-          void startHazelAction(ops);
-        },
-      },
-    });
+  const described = describeError(error);
+  if (canStart && !ops.state.running && (described.kind === "not-applied" || described.kind === "unknown")) {
+    await showStartHazelFirst(ops, "Hazel is stopped and can't apply changes.");
     return;
   }
-  const described = describeError(error);
   await showToast({ style: Toast.Style.Failure, title: described.title, message: described.message });
   if (described.kind === "not-found") ops.revalidate();
 }
@@ -100,6 +104,10 @@ export function stopHazelAction(ops: HazelOps) {
 }
 
 async function runRules(ops: HazelOps, folder: HazelFolder, label: string) {
+  if (!ops.state.running) {
+    await showStartHazelFirst(ops, "Hazel is stopped and won't run rules.");
+    return;
+  }
   const toast = await showToast({ style: Toast.Style.Animated, title: `Running rules in ${label}…` });
   try {
     await runFolder(folder.id);
@@ -148,6 +156,7 @@ export function RuleActions({
       <Action
         title={`Run Rules in ${label}`}
         icon={Icon.Play}
+        // Common.Refresh is ⌘R, the shortcut the spec assigns to running rules (satisfies lint's prefer-common-shortcut).
         shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={() => runRules(ops, folder, label)}
       />
@@ -171,15 +180,7 @@ export function RuleActions({
         shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
         onAction={() => showInFinder(folder.path)}
       />
-      <Action
-        title="Copy Rule Name"
-        icon={Icon.CopyClipboard}
-        shortcut={Keyboard.Shortcut.Common.Copy}
-        onAction={async () => {
-          await Clipboard.copy(rule.name);
-          await showToast({ style: Toast.Style.Success, title: "Copied rule name" });
-        }}
-      />
+      <Action.CopyToClipboard title="Copy Rule Name" content={rule.name} shortcut={Keyboard.Shortcut.Common.Copy} />
       <Action
         title={ops.state.running ? "Stop Hazel" : "Start Hazel"}
         icon={ops.state.running ? Icon.Stop : Icon.Play}
