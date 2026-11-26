@@ -44,13 +44,13 @@ async function reportFailure(error: unknown, ops: HazelOps, canStart: boolean) {
 async function perform(
   ops: HazelOps,
   messages: { progress: string; success: string },
-  write: Promise<void>,
+  write: () => Promise<void>,
   update: (s: HazelState) => HazelState,
   canStart = true,
 ) {
   const toast = await showToast({ style: Toast.Style.Animated, title: messages.progress });
   try {
-    await ops.mutate(write, { optimisticUpdate: optimistic(update) });
+    await ops.mutate(write(), { optimisticUpdate: optimistic(update) });
     toast.style = Toast.Style.Success;
     toast.title = messages.success;
   } catch (error) {
@@ -64,7 +64,7 @@ export function toggleRule(ops: HazelOps, folder: HazelFolder, rule: HazelRule) 
   return perform(
     ops,
     { progress: enabled ? "Enabling rule…" : "Disabling rule…", success: enabled ? "Rule enabled" : "Rule disabled" },
-    setRuleEnabled(folder.id, rule.id, enabled),
+    () => setRuleEnabled(folder.id, rule.id, enabled),
     (s) => withRuleEnabled(s, folder.id, rule.id, enabled),
   );
 }
@@ -74,7 +74,7 @@ export function toggleFolderPaused(ops: HazelOps, folder: HazelFolder) {
   return perform(
     ops,
     { progress: paused ? "Pausing folder…" : "Resuming folder…", success: paused ? "Folder paused" : "Folder resumed" },
-    setFolderPaused(folder.id, paused),
+    () => setFolderPaused(folder.id, paused),
     (s) => withFolderPaused(s, folder.id, paused),
   );
 }
@@ -83,7 +83,7 @@ export function startHazelAction(ops: HazelOps) {
   return perform(
     ops,
     { progress: "Starting Hazel…", success: "Hazel started" },
-    startHazel(),
+    () => startHazel(),
     (s) => withRunning(s, true),
     false,
   );
@@ -93,7 +93,7 @@ export function stopHazelAction(ops: HazelOps) {
   return perform(
     ops,
     { progress: "Stopping Hazel…", success: "Hazel stopped" },
-    stopHazel(),
+    () => stopHazel(),
     (s) => withRunning(s, false),
     false,
   );
@@ -183,7 +183,7 @@ export function RuleActions({
       <Action
         title={ops.state.running ? "Stop Hazel" : "Start Hazel"}
         icon={ops.state.running ? Icon.Stop : Icon.Play}
-        shortcut={Keyboard.Shortcut.Common.Duplicate}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
         onAction={() => (ops.state.running ? stopHazelAction(ops) : startHazelAction(ops))}
       />
       <RefreshAction ops={ops} />
