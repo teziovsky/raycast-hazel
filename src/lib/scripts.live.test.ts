@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { describe, it } from "node:test";
-import { GET_STATE, RUN_FOLDER, SET_FOLDER_PAUSED, SET_RULE_ENABLED, type HazelScript } from "./scripts";
+import { GET_RUNNING, GET_STATE, RUN_FOLDER, SET_FOLDER_PAUSED, SET_RULE_ENABLED, type HazelScript } from "./scripts";
 import { parseState } from "./state";
 
 const live = process.env.HAZEL_LIVE === "1";
@@ -29,6 +29,10 @@ describe("Hazel scripts (live)", { skip: !live }, () => {
     const state = parseState(run(GET_STATE));
     assert.equal(typeof state.running, "boolean");
     find();
+  });
+
+  it("GET_RUNNING matches GET_STATE running", () => {
+    assert.equal(run(GET_RUNNING), String(parseState(run(GET_STATE)).running));
   });
 
   it("SET_RULE_ENABLED toggles and reverts", () => {

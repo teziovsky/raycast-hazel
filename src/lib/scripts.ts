@@ -1,18 +1,15 @@
 // Scripts for controlling Hazel (bundle id com.noodlesoft.Hazel). Dynamic values arrive via argv only.
 // Kept free of @raycast imports so they can be live-tested under plain node.
 
-// Live findings (Hazel 6.1.2, verified against ~/HazelTest only):
-// - RUN_FOLDER returns in ~0.16s on the (empty) HazelTest folder; I may not put files there, so whether it waits for
-//   rules to finish is UNVERIFIED. Treat as fire-and-forget: use "Rules triggered", not "Rules finished".
-// - With Hazel stopped (STOP): START/STOP are instant (~0.1s). Write calls (rule enabled, folder paused) raised NO
-//   error. The folder "paused" write was accepted; the rule "enabled" read-back stayed unchanged but that run was
-//   confounded by a stale Hazel.app UI process that ignored rule writes even while running (fresh UI after a relaunch
-//   wrote fine), so treat "rule edits while stopped" as inconclusive. Task 3 should not rely on an error to detect
-//   the stopped state: use state.running (false while stopped).
-// - JXA's built-in h.running() only reports whether the Hazel.app UI process is alive, so GET_STATE reads
-//   h.properties().running (false while stopped, true again after START).
-// - If the Hazel.app UI is quit (HazelHelper keeps processing), any script relaunches Hazel.app hidden (not frontmost,
-//   hidden=true, no visible window; a "Hazel" status-item window exists). GET_STATE takes ~1s in that case.
+// Behavior notes (Hazel 6.1.2, checked against ~/HazelTest only):
+// - RUN_FOLDER returns in ~0.16s on an empty folder. Whether it waits for the rules to finish is unverified, so
+//   callers treat it as fire-and-forget ("Rules triggered").
+// - While Hazel is stopped, START/STOP return in ~0.1s. Writes (rule enabled, folder paused) raise no error, and the
+//   read-back of a rule write was unreliable in that state, so the stopped state is detected via the running property.
+// - JXA's built-in h.running() only reports whether the Hazel.app UI process is alive. The scripts read
+//   h.properties().running instead (false while stopped, true again after START).
+// - If the Hazel.app UI is quit (HazelHelper keeps processing), any script relaunches Hazel.app hidden (not
+//   frontmost, no visible window). GET_STATE then takes about 1s.
 
 export interface HazelScript {
   language: "AppleScript" | "JavaScript";
@@ -20,7 +17,7 @@ export interface HazelScript {
 }
 
 // Bulk property reads (`f.rules.name()`) on purpose: iterating `f.rules()` specifiers and calling `r.name()`
-// fails with "Can't convert types (-1700)" for some folders (observed live), bulk reads work everywhere.
+// fails with "Can't convert types (-1700)" for some folders, while bulk reads work for all of them.
 export const GET_STATE: HazelScript = {
   language: "JavaScript",
   source: `function run() {
@@ -46,8 +43,16 @@ export const GET_STATE: HazelScript = {
 }`,
 };
 
+// Cheap read of Hazel's running property only (no folder/rule traversal).
+export const GET_RUNNING: HazelScript = {
+  language: "JavaScript",
+  source: `function run() {
+  return String(Application("com.noodlesoft.Hazel").properties().running);
+}`,
+};
+
 // Both setters read the value back (bulk read, same process) because Hazel can silently ignore writes
-// (observed with a stale Hazel.app UI process). A mismatch throws HAZEL_NOT_APPLIED.
+// (seen with a stale Hazel.app UI process). A mismatch throws HAZEL_NOT_APPLIED.
 export const SET_RULE_ENABLED: HazelScript = {
   language: "JavaScript",
   source: `function run(argv) {
