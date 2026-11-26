@@ -47,4 +47,22 @@ describe("describeError", () => {
       message: "Try again, or open Hazel.",
     });
   });
+
+  it("maps unknown folder id (-1719, curly apostrophe) to not-found", () => {
+    const r = describeError(
+      new Error(
+        'execution error: Hazel got an error: Can’t get folder 1 whose id = "bogus-id-xyz". Invalid index. (-1719)',
+      ),
+    );
+    assert.equal(r.kind, "not-found");
+    assert.equal(r.title, "Rule or folder no longer exists");
+    assert.equal(describeError(new Error("Can’t get thing")).kind, "not-found");
+    assert.equal(describeError(new Error("failed (-1719)")).kind, "not-found");
+  });
+
+  it("matches error codes as whole numbers", () => {
+    assert.equal(describeError(new Error("failed (-6000)")).kind, "unknown");
+    assert.equal(describeError(new Error("failed (-17430)")).kind, "unknown");
+    assert.equal(describeError(new Error("failed (-600)")).kind, "not-running");
+  });
 });
