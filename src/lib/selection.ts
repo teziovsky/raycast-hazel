@@ -1,4 +1,4 @@
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { normalizePath } from "./paths";
 import type { HazelFolder } from "./types";
 
@@ -21,4 +21,9 @@ export function resolveRunTargets(
     else if (!targets.includes(folder)) targets.push(folder);
   }
   return { targets, unmatched };
+}
+
+export function unmatchedFolderName(item: SelectedItem): string {
+  const path = normalizePath(item.path);
+  return basename(item.isDirectory ? path : dirname(path));
 }

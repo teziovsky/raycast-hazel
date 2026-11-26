@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { resolveRunTargets } from "./selection";
+import { resolveRunTargets, unmatchedFolderName } from "./selection";
 import type { HazelFolder } from "./types";
 
 const d: HazelFolder = { id: "d", path: "/Users/k/Downloads", paused: false, rules: [] };
@@ -51,5 +51,15 @@ describe("resolveRunTargets", () => {
 
   it("handles an empty selection", () => {
     assert.deepEqual(resolveRunTargets([], folders), { targets: [], unmatched: [] });
+  });
+});
+
+describe("unmatchedFolderName", () => {
+  it("uses the folder's own name for a directory", () => {
+    assert.equal(unmatchedFolderName({ path: "/Users/k/Pictures/", isDirectory: true }), "Pictures");
+  });
+
+  it("uses the parent folder's name for a file", () => {
+    assert.equal(unmatchedFolderName({ path: "/Users/k/Pictures/a.png", isDirectory: false }), "Pictures");
   });
 });

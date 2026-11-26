@@ -1,11 +1,12 @@
-import { Toast, getSelectedFinderItems, showHUD, showToast } from "@raycast/api";
+import { Toast, getFrontmostApplication, getSelectedFinderItems, open, showHUD, showToast } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 import { statSync } from "node:fs";
-import { basename } from "node:path";
 import { HazelNotInstalledError, describeError } from "./lib/errors";
-import { getState, runFolder } from "./lib/hazel";
+import { AUTOMATION_SETTINGS_URL, getState, runFolder } from "./lib/hazel";
 import { folderLabel } from "./lib/paths";
-import { type SelectedItem, resolveRunTargets } from "./lib/selection";
+import { type SelectedItem, resolveRunTargets, unmatchedFolderName } from "./lib/selection";
+
+const FINDER_BUNDLE_ID = "com.apple.finder";
 
 const FRONT_WINDOW_FOLDER = `tell application "Finder"
   if (count of Finder windows) is 0 then return ""
@@ -22,22 +23,35 @@ function isDirectory(path: string): boolean {
 
 class FinderPermissionError extends Error {}
 
+// Only a permission error is surfaced. Any other failure (front window is Recents, AirDrop, a search, ...) means
+// there is no folder target.
 async function getFrontWindowFolder(): Promise<SelectedItem[]> {
   try {
     const path = (await runAppleScript(FRONT_WINDOW_FOLDER)).trim();
     return path ? [{ path, isDirectory: true }] : [];
   } catch (error) {
     if (describeError(error).kind === "permission") throw new FinderPermissionError();
-    throw error;
+    return [];
   }
 }
 
+async function isFinderFrontmost(): Promise<boolean> {
+  try {
+    return (await getFrontmostApplication()).bundleId === FINDER_BUNDLE_ID;
+  } catch {
+    return false;
+  }
+}
+
+// The selection and the front-window fallback are only trusted while Finder is frontmost; otherwise the front
+// Finder window may be a background window the user didn't point at.
 async function getItems(): Promise<SelectedItem[]> {
+  if (!(await isFinderFrontmost())) return [];
   try {
     const selected = await getSelectedFinderItems();
     if (selected.length > 0) return selected.map((i) => ({ path: i.path, isDirectory: isDirectory(i.path) }));
   } catch {
-    // Nothing selected or Finder not frontmost; fall back to the front window.
+    // Nothing selected; fall back to the front window.
   }
   return getFrontWindowFolder();
 }
@@ -49,10 +63,15 @@ export default async function Command() {
       await showHUD("Select a folder in Finder");
       return;
     }
-    const { folders } = await getState();
+    const { running, folders } = await getState();
     const { targets, unmatched } = resolveRunTargets(items, folders);
     if (targets.length === 0) {
-      await showHUD(`Not a Hazel folder: ${basename(unmatched[0])}`);
+      const item = items.find((i) => i.path === unmatched[0]) ?? items[0];
+      await showHUD(`Not a Hazel folder: ${unmatchedFolderName(item)}`);
+      return;
+    }
+    if (!running) {
+      await showHUD("Start Hazel first");
       return;
     }
     for (const folder of targets) await runFolder(folder.id);
@@ -63,14 +82,16 @@ export default async function Command() {
     );
   } catch (error) {
     if (error instanceof HazelNotInstalledError) {
-      await showHUD("Hazel is not installed");
+      await showHUD("Hazel isn't installed");
       return;
     }
-    if (error instanceof FinderPermissionError) {
+    const permission = error instanceof FinderPermissionError || describeError(error).kind === "permission";
+    if (permission) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "Raycast can't control Finder",
+        title: error instanceof FinderPermissionError ? "Raycast can't control Finder" : "Raycast can't control Hazel",
         message: "Allow it in System Settings → Privacy & Security → Automation.",
+        primaryAction: { title: "Open Automation Settings", onAction: () => open(AUTOMATION_SETTINGS_URL) },
       });
       return;
     }
