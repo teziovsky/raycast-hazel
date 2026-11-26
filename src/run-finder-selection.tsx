@@ -20,12 +20,15 @@ function isDirectory(path: string): boolean {
   }
 }
 
+class FinderPermissionError extends Error {}
+
 async function getFrontWindowFolder(): Promise<SelectedItem[]> {
   try {
     const path = (await runAppleScript(FRONT_WINDOW_FOLDER)).trim();
     return path ? [{ path, isDirectory: true }] : [];
-  } catch {
-    return [];
+  } catch (error) {
+    if (describeError(error).kind === "permission") throw new FinderPermissionError();
+    throw error;
   }
 }
 
@@ -61,6 +64,14 @@ export default async function Command() {
   } catch (error) {
     if (error instanceof HazelNotInstalledError) {
       await showHUD("Hazel is not installed");
+      return;
+    }
+    if (error instanceof FinderPermissionError) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Raycast can't control Finder",
+        message: "Allow it in System Settings → Privacy & Security → Automation.",
+      });
       return;
     }
     const described = describeError(error);
