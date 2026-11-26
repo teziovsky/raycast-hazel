@@ -183,8 +183,7 @@ export function RuleActions({
       <Action
         title={ops.state.running ? "Stop Hazel" : "Start Hazel"}
         icon={ops.state.running ? Icon.Stop : Icon.Play}
-        // eslint-disable-next-line @raycast/prefer-common-shortcut -- spec requires cmd+shift+S explicitly
-        shortcut={{ modifiers: ["cmd", "shift"], key: "s" }}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "h" }}
         onAction={() => (ops.state.running ? stopHazelAction(ops) : startHazelAction(ops))}
       />
       <RefreshAction ops={ops} />
