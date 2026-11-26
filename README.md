@@ -8,7 +8,7 @@ _This is an unofficial extension and is not affiliated with Noodlesoft._
 
 - **Manage Rules** – Browse every monitored folder and its rules, search them, and filter by folder (⌘P). For the selected rule or folder:
   - Enable / Disable Rule (↵)
-  - Run Rules in <folder name> (⌘R). If Hazel is stopped you get a "Start Hazel first" prompt instead, and nothing runs
+  - Run Rules in `<folder name>` (⌘R). If Hazel is stopped you get a "Start Hazel first" prompt instead, and nothing runs
   - Pause / Resume Folder (⌘⇧P)
   - Open Hazel (⌘O)
   - Show Folder in Finder (⌘⇧F)
