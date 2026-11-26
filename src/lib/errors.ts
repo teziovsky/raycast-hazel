@@ -5,7 +5,7 @@ export class HazelNotInstalledError extends Error {
   }
 }
 
-export type HazelErrorKind = "permission" | "not-running" | "not-found" | "unknown";
+export type HazelErrorKind = "permission" | "not-running" | "not-found" | "not-applied" | "unknown";
 
 export interface DescribedError {
   title: string;
@@ -15,6 +15,9 @@ export interface DescribedError {
 
 export function describeError(e: unknown): DescribedError {
   const raw = e instanceof Error ? e.message : typeof e === "string" ? e : "";
+  if (raw.includes("HAZEL_NOT_APPLIED")) {
+    return { kind: "not-applied", title: "Hazel didn't apply the change", message: "Try again, or open Hazel." };
+  }
   if (raw.includes("-1743")) {
     return {
       kind: "permission",

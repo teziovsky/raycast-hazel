@@ -38,4 +38,13 @@ describe("describeError", () => {
     assert.equal(describeError(undefined).kind, "unknown");
     assert.equal(describeError("(-1743)").kind, "permission");
   });
+
+  it("maps HAZEL_NOT_APPLIED to not-applied", () => {
+    const r = describeError(new Error("execution error: Error: HAZEL_NOT_APPLIED: Hazel didn't apply the change (1)"));
+    assert.deepEqual(r, {
+      kind: "not-applied",
+      title: "Hazel didn't apply the change",
+      message: "Try again, or open Hazel.",
+    });
+  });
 });

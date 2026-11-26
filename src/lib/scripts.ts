@@ -46,19 +46,28 @@ export const GET_STATE: HazelScript = {
 }`,
 };
 
+// Both setters read the value back (bulk read, same process) because Hazel can silently ignore writes
+// (observed with a stale Hazel.app UI process). A mismatch throws HAZEL_NOT_APPLIED.
 export const SET_RULE_ENABLED: HazelScript = {
   language: "JavaScript",
   source: `function run(argv) {
+  const want = argv[2] === "true";
   const h = Application("com.noodlesoft.Hazel");
-  h.folders.byId(argv[0]).rules.byId(argv[1]).enabled = argv[2] === "true";
+  const rules = h.folders.byId(argv[0]).rules;
+  rules.byId(argv[1]).enabled = want;
+  const i = rules.id().map(String).indexOf(argv[1]);
+  if (i < 0 || rules.enabled()[i] !== want) throw new Error("HAZEL_NOT_APPLIED: Hazel didn't apply the change");
 }`,
 };
 
 export const SET_FOLDER_PAUSED: HazelScript = {
   language: "JavaScript",
   source: `function run(argv) {
+  const want = argv[1] === "true";
   const h = Application("com.noodlesoft.Hazel");
-  h.folders.byId(argv[0]).paused = argv[1] === "true";
+  h.folders.byId(argv[0]).paused = want;
+  const i = h.folders.id().map(String).indexOf(argv[0]);
+  if (i < 0 || h.folders.paused()[i] !== want) throw new Error("HAZEL_NOT_APPLIED: Hazel didn't apply the change");
 }`,
 };
 
